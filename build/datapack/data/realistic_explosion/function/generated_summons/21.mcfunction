@@ -21,6 +21,7 @@ execute if data storage realistic_explosion:main {id:"minecraft:blue_candle"} ru
 execute if data storage realistic_explosion:main {id:"minecraft:blue_carpet"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:blue_carpet"}
 execute if data storage realistic_explosion:main {id:"minecraft:blue_orchid"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:blue_orchid"}
 execute if data storage realistic_explosion:main {id:"minecraft:brain_coral"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:brain_coral"}
+execute if data storage realistic_explosion:main {id:"minecraft:brittle_ice"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:brittle_ice"}
 execute if data storage realistic_explosion:main {id:"minecraft:cherry_door"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cherry_door"}
 execute if data storage realistic_explosion:main {id:"minecraft:cherry_sign"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cherry_sign"}
 execute if data storage realistic_explosion:main {id:"minecraft:cherry_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cherry_slab"}
@@ -44,6 +45,7 @@ execute if data storage realistic_explosion:main {id:"minecraft:gray_banner"} ru
 execute if data storage realistic_explosion:main {id:"minecraft:gray_candle"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:gray_candle"}
 execute if data storage realistic_explosion:main {id:"minecraft:gray_carpet"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:gray_carpet"}
 execute if data storage realistic_explosion:main {id:"minecraft:honey_block"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:honey_block"}
+execute if data storage realistic_explosion:main {id:"minecraft:ice_crystal"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:ice_crystal"}
 execute if data storage realistic_explosion:main {id:"minecraft:jungle_door"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:jungle_door"}
 execute if data storage realistic_explosion:main {id:"minecraft:jungle_sign"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:jungle_sign"}
 execute if data storage realistic_explosion:main {id:"minecraft:jungle_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:jungle_slab"}
@@ -83,6 +85,7 @@ execute if data storage realistic_explosion:main {id:"minecraft:shroomlight"} ru
 execute if data storage realistic_explosion:main {id:"minecraft:shulker_box"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:shulker_box"}
 execute if data storage realistic_explosion:main {id:"minecraft:slime_block"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:slime_block"}
 execute if data storage realistic_explosion:main {id:"minecraft:sniffer_egg"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:sniffer_egg"}
+execute if data storage realistic_explosion:main {id:"minecraft:snow_bricks"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:snow_bricks"}
 execute if data storage realistic_explosion:main {id:"minecraft:spruce_door"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:spruce_door"}
 execute if data storage realistic_explosion:main {id:"minecraft:spruce_sign"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:spruce_sign"}
 execute if data storage realistic_explosion:main {id:"minecraft:spruce_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:spruce_slab"}

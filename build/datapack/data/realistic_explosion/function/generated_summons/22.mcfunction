@@ -24,6 +24,8 @@ execute if data storage realistic_explosion:main {id:"minecraft:brown_banner"} r
 execute if data storage realistic_explosion:main {id:"minecraft:brown_candle"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:brown_candle"}
 execute if data storage realistic_explosion:main {id:"minecraft:brown_carpet"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:brown_carpet"}
 execute if data storage realistic_explosion:main {id:"minecraft:bubble_coral"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:bubble_coral"}
+execute if data storage realistic_explosion:main {id:"minecraft:calcite_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:calcite_slab"}
+execute if data storage realistic_explosion:main {id:"minecraft:calcite_wall"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:calcite_wall"}
 execute if data storage realistic_explosion:main {id:"minecraft:cherry_fence"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cherry_fence"}
 execute if data storage realistic_explosion:main {id:"minecraft:cherry_shelf"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cherry_shelf"}
 execute if data storage realistic_explosion:main {id:"minecraft:chorus_plant"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:chorus_plant"}

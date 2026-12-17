@@ -68,6 +68,8 @@ execute if data storage realistic_explosion:main {id:"minecraft:purple_concrete"
 execute if data storage realistic_explosion:main {id:"minecraft:red_shulker_box"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:red_shulker_box"}
 execute if data storage realistic_explosion:main {id:"minecraft:red_wool_stairs"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:red_wool_stairs"}
 execute if data storage realistic_explosion:main {id:"minecraft:short_dry_grass"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:short_dry_grass"}
+execute if data storage realistic_explosion:main {id:"minecraft:snow_brick_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:snow_brick_slab"}
+execute if data storage realistic_explosion:main {id:"minecraft:snow_brick_wall"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:snow_brick_wall"}
 execute if data storage realistic_explosion:main {id:"minecraft:spruce_trapdoor"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:spruce_trapdoor"}
 execute if data storage realistic_explosion:main {id:"minecraft:structure_block"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:structure_block"}
 execute if data storage realistic_explosion:main {id:"minecraft:suspicious_sand"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:suspicious_sand"}

@@ -14,6 +14,7 @@ execute if data storage realistic_explosion:main {id:"minecraft:brown_concrete_s
 execute if data storage realistic_explosion:main {id:"minecraft:brown_stained_glass"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:brown_stained_glass"}
 execute if data storage realistic_explosion:main {id:"minecraft:chain_command_block"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:chain_command_block"}
 execute if data storage realistic_explosion:main {id:"minecraft:cherry_hanging_sign"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cherry_hanging_sign"}
+execute if data storage realistic_explosion:main {id:"minecraft:chiseled_packed_ice"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:chiseled_packed_ice"}
 execute if data storage realistic_explosion:main {id:"minecraft:cinnabar_brick_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cinnabar_brick_slab"}
 execute if data storage realistic_explosion:main {id:"minecraft:cinnabar_brick_wall"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cinnabar_brick_wall"}
 execute if data storage realistic_explosion:main {id:"minecraft:copper_golem_statue"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:copper_golem_statue"}

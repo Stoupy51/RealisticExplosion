@@ -42,6 +42,7 @@ execute if data storage realistic_explosion:main {id:"minecraft:nether_brick_wal
 execute if data storage realistic_explosion:main {id:"minecraft:nether_quartz_ore"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:nether_quartz_ore"}
 execute if data storage realistic_explosion:main {id:"minecraft:nether_wart_block"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:nether_wart_block"}
 execute if data storage realistic_explosion:main {id:"minecraft:orange_terracotta"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:orange_terracotta"}
+execute if data storage realistic_explosion:main {id:"minecraft:packed_ice_bricks"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:packed_ice_bricks"}
 execute if data storage realistic_explosion:main {id:"minecraft:pale_hanging_moss"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:pale_hanging_moss"}
 execute if data storage realistic_explosion:main {id:"minecraft:pale_oak_trapdoor"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:pale_oak_trapdoor"}
 execute if data storage realistic_explosion:main {id:"minecraft:pointed_dripstone"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:pointed_dripstone"}
@@ -56,6 +57,7 @@ execute if data storage realistic_explosion:main {id:"minecraft:red_nether_brick
 execute if data storage realistic_explosion:main {id:"minecraft:red_poplar_leaves"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:red_poplar_leaves"}
 execute if data storage realistic_explosion:main {id:"minecraft:red_stained_glass"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:red_stained_glass"}
 execute if data storage realistic_explosion:main {id:"minecraft:smooth_stone_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:smooth_stone_slab"}
+execute if data storage realistic_explosion:main {id:"minecraft:snow_brick_stairs"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:snow_brick_stairs"}
 execute if data storage realistic_explosion:main {id:"minecraft:spruce_fence_gate"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:spruce_fence_gate"}
 execute if data storage realistic_explosion:main {id:"minecraft:stripped_oak_wood"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:stripped_oak_wood"}
 execute if data storage realistic_explosion:main {id:"minecraft:sulfur_brick_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:sulfur_brick_slab"}

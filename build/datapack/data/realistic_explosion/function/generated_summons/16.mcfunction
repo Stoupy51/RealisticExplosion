@@ -18,6 +18,7 @@ execute if data storage realistic_explosion:main {id:"minecraft:candle"} run sum
 execute if data storage realistic_explosion:main {id:"minecraft:cobweb"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cobweb"}
 execute if data storage realistic_explosion:main {id:"minecraft:gravel"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:gravel"}
 execute if data storage realistic_explosion:main {id:"minecraft:hopper"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:hopper"}
+execute if data storage realistic_explosion:main {id:"minecraft:icicle"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:icicle"}
 execute if data storage realistic_explosion:main {id:"minecraft:jigsaw"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:jigsaw"}
 execute if data storage realistic_explosion:main {id:"minecraft:ladder"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:ladder"}
 execute if data storage realistic_explosion:main {id:"minecraft:piston"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:piston"}

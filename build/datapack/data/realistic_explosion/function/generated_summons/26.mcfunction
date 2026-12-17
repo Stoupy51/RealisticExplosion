@@ -43,6 +43,7 @@ execute if data storage realistic_explosion:main {id:"minecraft:pale_moss_carpet
 execute if data storage realistic_explosion:main {id:"minecraft:pale_oak_sapling"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:pale_oak_sapling"}
 execute if data storage realistic_explosion:main {id:"minecraft:pink_shulker_box"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:pink_shulker_box"}
 execute if data storage realistic_explosion:main {id:"minecraft:pink_wool_stairs"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:pink_wool_stairs"}
+execute if data storage realistic_explosion:main {id:"minecraft:polished_calcite"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:polished_calcite"}
 execute if data storage realistic_explosion:main {id:"minecraft:polished_diorite"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:polished_diorite"}
 execute if data storage realistic_explosion:main {id:"minecraft:polished_granite"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:polished_granite"}
 execute if data storage realistic_explosion:main {id:"minecraft:purple_wool_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:purple_wool_slab"}

@@ -15,6 +15,8 @@ execute if data storage realistic_explosion:main {id:"minecraft:black_concrete"}
 execute if data storage realistic_explosion:main {id:"minecraft:blue_wool_slab"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:blue_wool_slab"}
 execute if data storage realistic_explosion:main {id:"minecraft:brown_concrete"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:brown_concrete"}
 execute if data storage realistic_explosion:main {id:"minecraft:brown_mushroom"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:brown_mushroom"}
+execute if data storage realistic_explosion:main {id:"minecraft:calcite_pillar"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:calcite_pillar"}
+execute if data storage realistic_explosion:main {id:"minecraft:calcite_stairs"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:calcite_stairs"}
 execute if data storage realistic_explosion:main {id:"minecraft:carved_pumpkin"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:carved_pumpkin"}
 execute if data storage realistic_explosion:main {id:"minecraft:cherry_sapling"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:cherry_sapling"}
 execute if data storage realistic_explosion:main {id:"minecraft:copper_lantern"} run summon falling_block ~ ~ ~ {Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"minecraft:copper_lantern"}
