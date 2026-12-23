@@ -1,12 +1,13 @@
 
 # Imports
 import os
+from itertools import product
 
 import stouputils as stp
 from beet import BlockTag, Context
 from beet.contrib.vanilla import Vanilla
 from beet.core.utils import JsonDict
-from stewbeet import *  # type: ignore
+from stewbeet import Mem, set_json_encoder, write_function
 
 # Constants
 BLAST_RESISTANCE_BLOCKS_FILE: str = "src/blast_resistance_blocks.txt"
@@ -14,114 +15,98 @@ GENERATED_SUMMONS_FOLDER: str = "generated_summons"
 FALLING_BLOCK_FOLDER: str = "falling_block"
 EXPLOSION_FOLDER: str = "explosion"
 
-def vanilla_registries(ctx: Context) -> tuple[list[str], list[str]]:
-    """ Block ids and item ids of the Minecraft version the pack targets, read from the vanilla files beet caches.
 
-    Blocks come from their blockstate definitions and items from their item model definitions, both of which
-    the client holds one file per registry entry.
-    """
-    assets = Vanilla(ctx).assets["minecraft"]
-    blocks: list[str] = [f"minecraft:{name}" for name in assets.blockstates]
-    items: list[str] = [f"minecraft:{name}" for name in assets.item_models]
-    return blocks, items
+# Functions
+def vanilla_registries(ctx: Context) -> tuple[list[str], list[str]]:
+	""" Block ids and item ids of the Minecraft version the pack targets, read from the vanilla files beet caches.
+
+	Blocks come from their blockstate definitions and items from their item model definitions.
+	The client holds one file of each per registry entry.
+	"""
+	assets = Vanilla(ctx).assets["minecraft"]
+	blocks: list[str] = [f"minecraft:{name}" for name in assets.blockstates]
+	items: list[str] = [f"minecraft:{name}" for name in assets.item_models]
+	return blocks, items
+
 
 def get_list_from_items_and_blocks(ctx: Context) -> list[str]:
-    """ Return a list of items that are also blocks. """
-    blocks_list, items_list = vanilla_registries(ctx)
-
-    # For each item, add it to the final list if it's in the block list
-    final_list: list[str] = []
-    for item in items_list:
-        if item in blocks_list:
-            final_list.append(item)
-
-    # Return the final list
-    return final_list
+	""" Return a list of items that are also blocks. """
+	blocks_list, items_list = vanilla_registries(ctx)
+	return [item for item in items_list if item in blocks_list]
 
 
 def generate_explodable_blocks_tags(ctx: Context, ns: str) -> None:
-    """Generate the list of blocks that can be destroyed by the explosion by steps."""
+	"""Generate the list of blocks that can be destroyed by the explosion by steps."""
 
-    # Get vanilla blocks of the targeted Minecraft version
-    blocks, _ = vanilla_registries(ctx)
+	# Get vanilla blocks of the targeted Minecraft version
+	blocks, _ = vanilla_registries(ctx)
 
-    # Read the blast resistance file
-    blast_resistance_dict: dict[str, int] = {}
-    blast_file_path = os.path.join(os.getcwd(), BLAST_RESISTANCE_BLOCKS_FILE)
-    with open(blast_file_path) as file:
-        for line in file.read().splitlines():
-            line = line.split("\t")
-            blast_resistance_dict[line[0]] = int(line[1])
+	# Read the blast resistance file
+	blast_resistance_dict: dict[str, int] = {}
+	blast_file_path = os.path.join(os.getcwd(), BLAST_RESISTANCE_BLOCKS_FILE)
+	with open(blast_file_path) as file:
+		for line in file.read().splitlines():
+			line = line.split("\t")
+			blast_resistance_dict[line[0]] = int(line[1])
 
-    # Create a list of every blocks that have no blast resistance
-    blocks_no_blast_resistance: list[str] = []
-    for block in blocks:
-        if block not in blast_resistance_dict:
-            blocks_no_blast_resistance.append(block)
+	# Create a list of every blocks that have no blast resistance
+	blocks_no_blast_resistance: list[str] = [block for block in blocks if block not in blast_resistance_dict]
 
-    ## Generate 4 tags: no_blast_resistance, equal_and_below_1200, equal_and_below_3600000, all
+	## Generate 4 tags: no_blast_resistance, equal_and_below_1200, equal_and_below_3600000, all
 
-    # Tag 1: no_blast_resistance.json
-    values: list[JsonDict] = [{"required": False, "id": block} for block in blocks_no_blast_resistance]
-    ctx.data[ns].block_tags["no_blast_resistance"] = set_json_encoder(BlockTag({"values": values}))
+	# Tag 1: no_blast_resistance.json
+	values: list[JsonDict] = [{"required": False, "id": block} for block in blocks_no_blast_resistance]
+	ctx.data[ns].block_tags["no_blast_resistance"] = set_json_encoder(BlockTag({"values": values}))
 
-    # Tag 2: equal_and_below_1200.json
-    current_block_list: list[str] = []
-    for block in blast_resistance_dict.keys():
-        if blast_resistance_dict[block] <= 1200:
-            current_block_list.append(block)
-    values = [{"required": False, "id": f"#{ns}:no_blast_resistance"}]
-    values.extend([{"required": False, "id": block} for block in current_block_list])
-    ctx.data[ns].block_tags["equal_and_below_1200"] = set_json_encoder(BlockTag({"values": values}))
+	# Tag 2: equal_and_below_1200.json
+	current_block_list: list[str] = [block for block, resistance in blast_resistance_dict.items() if resistance <= 1200]
+	values = [{"required": False, "id": f"#{ns}:no_blast_resistance"}]
+	values.extend([{"required": False, "id": block} for block in current_block_list])
+	ctx.data[ns].block_tags["equal_and_below_1200"] = set_json_encoder(BlockTag({"values": values}))
 
-    # Tag 3: equal_and_below_3600000.json
-    current_block_list = []
-    for block in blast_resistance_dict.keys():
-        if blast_resistance_dict[block] > 1200 and blast_resistance_dict[block] <= 3600000:
-            current_block_list.append(block)
-    values = [{"required": False, "id": f"#{ns}:equal_and_below_1200"}]
-    values.extend([{"required": False, "id": block} for block in current_block_list])
-    ctx.data[ns].block_tags["equal_and_below_3600000"] = set_json_encoder(BlockTag({"values": values}))
+	# Tag 3: equal_and_below_3600000.json
+	current_block_list = [block for block, resistance in blast_resistance_dict.items() if 1200 < resistance <= 3600000]
+	values = [{"required": False, "id": f"#{ns}:equal_and_below_1200"}]
+	values.extend([{"required": False, "id": block} for block in current_block_list])
+	ctx.data[ns].block_tags["equal_and_below_3600000"] = set_json_encoder(BlockTag({"values": values}))
 
-    # Tag 4: all.json
-    current_block_list = []
-    for block in blast_resistance_dict.keys():
-        if blast_resistance_dict[block] > 3600000:
-            current_block_list.append(block)
-    values = [{"required": False, "id": f"#{ns}:equal_and_below_3600000"}]
-    values.extend([{"required": False, "id": block} for block in current_block_list])
-    ctx.data[ns].block_tags["all"] = set_json_encoder(BlockTag({"values": values}))
+	# Tag 4: all.json
+	current_block_list = [block for block, resistance in blast_resistance_dict.items() if resistance > 3600000]
+	values = [{"required": False, "id": f"#{ns}:equal_and_below_3600000"}]
+	values.extend([{"required": False, "id": block} for block in current_block_list])
+	ctx.data[ns].block_tags["all"] = set_json_encoder(BlockTag({"values": values}))
 
 
 def generate_summons_files(ctx: Context, ns: str) -> None:
-    """Generate the .mcfunction files that will handle which falling block will be summoned."""
+	"""Generate the .mcfunction files that will handle which falling block will be summoned."""
 
-    # Get the list of items that are also blocks
-    items: list[str] = [*get_list_from_items_and_blocks(ctx), "minecraft:fire", "minecraft:lava", "minecraft:water"]  # Special blocks just in case
+	# Get the list of items that are also blocks, with some special blocks just in case
+	items: list[str] = [*get_list_from_items_and_blocks(ctx), "minecraft:fire", "minecraft:lava", "minecraft:water"]
 
-    # Create dictionaries to group items by name length
-    item_name_length_dict: dict[int, list[str]] = {}
-    for item in items:
-        item_name_length = len(item)
+	# Create dictionaries to group items by name length
+	item_name_length_dict: dict[int, list[str]] = {}
+	for item in items:
+		item_name_length = len(item)
 
-        if item_name_length not in item_name_length_dict:
-            item_name_length_dict[item_name_length] = []
+		if item_name_length not in item_name_length_dict:
+			item_name_length_dict[item_name_length] = []
 
-        item_name_length_dict[item_name_length].append(item)
+		item_name_length_dict[item_name_length].append(item)
 
-    # For each length, create a function file
-    for item_name_length, items_list in item_name_length_dict.items():
-        content = ""
-        for item in items_list:
-            content += f'execute if data storage {ns}:main {{id:"{item}"}} run summon falling_block ~ ~ ~ {{Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"{item}"}}\n'
+	# For each length, create a function file
+	for item_name_length, items_list in item_name_length_dict.items():
+		content = ""
+		for item in items_list:
+			nbt = f'{{Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"{item}"}}'
+			content += f'execute if data storage {ns}:main {{id:"{item}"}} run summon falling_block ~ ~ ~ {nbt}\n'
 
-        write_function(f"{ns}:{GENERATED_SUMMONS_FOLDER}/{item_name_length}", content)
+		write_function(f"{ns}:{GENERATED_SUMMONS_FOLDER}/{item_name_length}", content)
 
-    # Sort the list of item name lengths
-    length_list = sorted(item_name_length_dict.keys())
+	# Sort the list of item name lengths
+	length_list = sorted(item_name_length_dict.keys())
 
-    # Create the on_item function
-    on_item_content = f"""
+	# Create the on_item function
+	on_item_content = f"""
 #> on_item
 #
 # @input score		#falling_fire {ns}.data : indicates if the explosion should spawn falling block "fire"
@@ -144,10 +129,10 @@ execute store result score #length {ns}.data run data get storage {ns}:main id
 # Execute the function that will summon the falling block
 """
 
-    for item_name_length in length_list:
-        on_item_content += f"execute if score #length {ns}.data matches {item_name_length} run function {ns}:{GENERATED_SUMMONS_FOLDER}/{item_name_length}\n"
+	for size in length_list:
+		on_item_content += f"execute if score #length {ns}.data matches {size} run function {ns}:{GENERATED_SUMMONS_FOLDER}/{size}\n"
 
-    on_item_content += f"""
+	on_item_content += f"""
 # Get rotation looking at the origin of the explosion and kill the item entity
 execute at @s run tp @s ~ ~10 ~ facing entity @n[type=marker,tag=realistic_explosion.origin] feet
 execute at @s run tp @s ~ ~-10 ~
@@ -161,14 +146,14 @@ schedule function {ns}:{FALLING_BLOCK_FOLDER}/apply_motion_to_all 2t
 
 """
 
-    write_function(f"{ns}:{GENERATED_SUMMONS_FOLDER}/on_item", on_item_content)
+	write_function(f"{ns}:{GENERATED_SUMMONS_FOLDER}/on_item", on_item_content)
 
 
 def generate_falling_block_folder(ctx: Context, ns: str) -> None:
-    """Generate the .mcfunction files that will handle the falling block."""
+	"""Generate the .mcfunction files that will handle the falling block."""
 
-    # apply_motion_to_all.mcfunction
-    apply_motion_content = f"""
+	# apply_motion_to_all.mcfunction
+	apply_motion_content = f"""
 #> apply_motion_to_all
 #
 # @description		Apply the explosion motion to all falling blocks
@@ -180,10 +165,10 @@ def generate_falling_block_folder(ctx: Context, ns: str) -> None:
 execute as @e[type=falling_block,tag=realistic_explosion.new] at @s run function {ns}:{FALLING_BLOCK_FOLDER}/main
 
 """
-    write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/apply_motion_to_all", apply_motion_content)
+	write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/apply_motion_to_all", apply_motion_content)
 
-    # main.mcfunction
-    main_content = f"""
+	# main.mcfunction
+	main_content = f"""
 #> main
 #
 # @out storage	{ns}:main Rotation : the rotation looking at the origin of the explosion
@@ -199,7 +184,7 @@ data modify storage {ns}:main Rotation set from entity @s Rotation
 
 ## Launch the entity
 # Get the motion of the entity by summoning a temporary marker
-execute positioned 0 0 0 summon marker run function {ns}:{FALLING_BLOCK_FOLDER}/get_motion_from_rotation
+execute positioned 0.0 0.0 0.0 summon marker run function {ns}:{FALLING_BLOCK_FOLDER}/get_motion_from_rotation
 
 # Apply the motion to the entity
 execute store result entity @s Motion[0] double 0.01 run data get storage {ns}:main Motion[0]
@@ -214,10 +199,10 @@ data modify entity @s Glowing set value 0b
 tag @s remove realistic_explosion.new
 
 """
-    write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/main", main_content)
+	write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/main", main_content)
 
-    # get_motion_from_rotation.mcfunction
-    get_motion_content = f"""
+	# get_motion_from_rotation.mcfunction
+	get_motion_content = f"""
 #> get_motion_from_rotation
 #
 # @input storage	{ns}:main Rotation : the rotation looking at the origin of the explosion
@@ -241,14 +226,14 @@ data modify storage {ns}:main Motion set from entity @s Pos
 kill @s
 
 """
-    write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/get_motion_from_rotation", get_motion_content)
+	write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/get_motion_from_rotation", get_motion_content)
 
 
 def generate_explosion_manager(ctx: Context, ns: str) -> None:
-    """Generate the .mcfunction files that will handle the explosion."""
+	"""Generate the .mcfunction files that will handle the explosion."""
 
-    # explode.mcfunction (entry point)
-    explode_content = f"""
+	# explode.mcfunction (entry point)
+	explode_content = f"""
 #> {ns}:explode
 #
 # @within			Nothing, this function is manually called by the Library's User
@@ -269,10 +254,10 @@ scoreboard objectives add {ns}.data dummy
 execute summon marker run function {ns}:{EXPLOSION_FOLDER}/main
 
 """
-    write_function(f"{ns}:explode", explode_content)
+	write_function(f"{ns}:explode", explode_content)
 
-    # explosion/main.mcfunction
-    main_content = f"""
+	# explosion/main.mcfunction
+	main_content = f"""
 #> {ns}:{EXPLOSION_FOLDER}/main
 #
 # @within			{ns}:explode
@@ -307,22 +292,14 @@ execute if score #power_state {ns}.data matches 3 run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 
 # For each 9 + 9 + 9 + 9 + 9 + 9 blocks stick-around the explosion origin, execute the function that will handle the block
 """
 
-    # Generate the positioned commands for surrounding blocks
-    for x in range(-2, 3, 1):
-        for y in range(-2, 3, 1):
-            for z in range(-2, 3, 1):
-                # Ignore blocks too close to the explosion origin
-                if abs(x) < 2 and abs(y) < 2 and abs(z) < 2:
-                    continue
+	# Generate the positioned commands for surrounding blocks
+	on_block: str = f"unless block ~ ~ ~ air run function {ns}:{EXPLOSION_FOLDER}/on_block"
+	for x, y, z in product(range(-2, 3), repeat=3):
+		# A single coordinate at 2 means a block touching a face of the filled zone
+		if (abs(x), abs(y), abs(z)).count(2) == 1:
+			main_content += f"execute positioned ~{x} ~{y} ~{z} {on_block}\n"
 
-                # Ignore blocks not stick to the fill zone
-                if (abs(x) + abs(y) + abs(z)) > 4 or (abs(x) + abs(y) == 4) or (abs(x) + abs(z) == 4) or (abs(y) + abs(z) == 4):
-                    continue
-
-                main_content += f"execute positioned ~{x} ~{y} ~{z} if block ~ ~ ~ tnt run summon tnt ~ ~ ~ {{Fuse:10s}}\n"
-                main_content += f"execute positioned ~{x} ~{y} ~{z} unless block ~ ~ ~ air run function {ns}:{EXPLOSION_FOLDER}/on_block\n"
-
-    main_content += f"""
+	main_content += f"""
 # For each item that is not tagged as "realistic_explosion.old", execute the function that will handle the item
 execute as @e[type=item,tag=!realistic_explosion.old] at @s run function {ns}:{GENERATED_SUMMONS_FOLDER}/on_item
 
@@ -333,16 +310,20 @@ tag @e[type=item,tag=realistic_explosion.old] remove realistic_explosion.old
 kill @s
 
 """
-    write_function(f"{ns}:{EXPLOSION_FOLDER}/main", main_content)
+	write_function(f"{ns}:{EXPLOSION_FOLDER}/main", main_content)
 
-    # explosion/on_block.mcfunction
-    on_block_content = f"""
+	# explosion/on_block.mcfunction
+	on_block_content = f"""
 #> on_block
 #
 # @input score		#power_state {ns}.data : the power state of the explosion (0, 1, 2 or 3)
 #
 # @description		Destroys the block if it can be destroyed by the explosion
 #
+
+# A TNT block is lit instead of destroyed
+execute if block ~ ~ ~ tnt run summon tnt ~ ~ ~ {{fuse:10s}}
+execute if block ~ ~ ~ tnt run setblock ~ ~ ~ air
 
 # Depending on the power of the explosion, execute the correct setblock command
 execute if score #power_state {ns}.data matches 0 if block ~ ~ ~ #{ns}:no_blast_resistance run setblock ~ ~ ~ air destroy
@@ -351,28 +332,26 @@ execute if score #power_state {ns}.data matches 2 if block ~ ~ ~ #{ns}:equal_and
 execute if score #power_state {ns}.data matches 3 if block ~ ~ ~ #{ns}:all run setblock ~ ~ ~ air destroy
 
 """
-    write_function(f"{ns}:{EXPLOSION_FOLDER}/on_block", on_block_content)
+	write_function(f"{ns}:{EXPLOSION_FOLDER}/on_block", on_block_content)
 
 
 # Main entry point (ran just before finalizing the build process)
 @stp.measure_time(printer=stp.info, message="Generated Realistic Explosion Library files")
 def beet_default(ctx: Context):
-    ns: str = Mem.ctx.project_id
+	ns: str = Mem.ctx.project_id
 
-    # Generate all the explosion library files
-    stp.info("Generating Realistic Explosion Library files...")
+	# Generate all the explosion library files
+	stp.info("Generating Realistic Explosion Library files...")
 
-    generate_explodable_blocks_tags(ctx, ns)
-    stp.info("  - Generated explodable blocks tags")
+	generate_explodable_blocks_tags(ctx, ns)
+	stp.info("  - Generated explodable blocks tags")
 
-    generate_summons_files(ctx, ns)
-    stp.info("  - Generated summon files")
+	generate_summons_files(ctx, ns)
+	stp.info("  - Generated summon files")
 
-    generate_falling_block_folder(ctx, ns)
-    stp.info("  - Generated falling block functions")
+	generate_falling_block_folder(ctx, ns)
+	stp.info("  - Generated falling block functions")
 
-    generate_explosion_manager(ctx, ns)
-    stp.info("  - Generated explosion manager")
-
-    pass
+	generate_explosion_manager(ctx, ns)
+	stp.info("  - Generated explosion manager")
 

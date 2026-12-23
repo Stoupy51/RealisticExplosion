@@ -1,9 +1,9 @@
 
 #> realistic_explosion:falling_block/get_motion_from_rotation
 #
-# @executed	positioned 0 0 0
+# @executed	positioned 0.0 0.0 0.0
 #
-# @within	realistic_explosion:falling_block/main [ positioned 0 0 0 ]
+# @within	realistic_explosion:falling_block/main [ positioned 0.0 0.0 0.0 ]
 #
 # @input storage	realistic_explosion:main Rotation : the rotation looking at the origin of the explosion
 # @output storage	realistic_explosion:main Motion : the motion of the entity

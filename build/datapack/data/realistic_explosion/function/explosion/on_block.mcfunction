@@ -63,6 +63,10 @@
 # @description		Destroys the block if it can be destroyed by the explosion
 #
 
+# A TNT block is lit instead of destroyed
+execute if block ~ ~ ~ tnt run summon tnt ~ ~ ~ {fuse:10s}
+execute if block ~ ~ ~ tnt run setblock ~ ~ ~ air
+
 # Depending on the power of the explosion, execute the correct setblock command
 execute if score #power_state realistic_explosion.data matches 0 if block ~ ~ ~ #realistic_explosion:no_blast_resistance run setblock ~ ~ ~ air destroy
 execute if score #power_state realistic_explosion.data matches 1 if block ~ ~ ~ #realistic_explosion:equal_and_below_1200 run setblock ~ ~ ~ air destroy

@@ -18,7 +18,7 @@ data modify storage realistic_explosion:main Rotation set from entity @s Rotatio
 
 ## Launch the entity
 # Get the motion of the entity by summoning a temporary marker
-execute positioned 0 0 0 summon marker run function realistic_explosion:falling_block/get_motion_from_rotation
+execute positioned 0.0 0.0 0.0 summon marker run function realistic_explosion:falling_block/get_motion_from_rotation
 
 # Apply the motion to the entity
 execute store result entity @s Motion[0] double 0.01 run data get storage realistic_explosion:main Motion[0]
