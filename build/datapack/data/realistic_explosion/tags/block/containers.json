@@ -1,0 +1,23 @@
+{
+	"values": [
+		"chest",
+		"trapped_chest",
+		"#copper_chests",
+		"barrel",
+		"#shulker_boxes",
+		"hopper",
+		"dispenser",
+		"dropper",
+		"crafter",
+		"furnace",
+		"blast_furnace",
+		"smoker",
+		"brewing_stand",
+		"#campfires",
+		"jukebox",
+		"lectern",
+		"chiseled_bookshelf",
+		"#wooden_shelves",
+		"decorated_pot"
+	]
+}

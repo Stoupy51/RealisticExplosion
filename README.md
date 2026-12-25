@@ -15,8 +15,14 @@ Send some blocks in every direction. 🛠️
 # 📚 How to Use
 
 ```mcfunction
-execute positioned x y z run function realistic_explosion:explosion
+execute positioned x y z run function realistic_explosion:explode
 ```
+
+The blocks around the explosion fly with their orientation, and what a container holds falls on the ground.
+
+Two optional scores change the explosion:
+- `#explosion_power realistic_explosion.data`: from 1200, obsidian breaks too
+- `#falling_fire realistic_explosion.data`: at 1, the debris are fire
 
 ## ⭐ Star History
 

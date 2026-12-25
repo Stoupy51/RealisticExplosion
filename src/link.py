@@ -1,239 +1,183 @@
-
 # Imports
-import os
-from itertools import product
+import json
+from collections import defaultdict
+from itertools import batched, product
+from pathlib import Path
 
 import stouputils as stp
-from beet import BlockTag, Context
-from beet.contrib.vanilla import Vanilla
+from beet import BlockTag, Context, LootTable
 from beet.core.utils import JsonDict
 from stewbeet import Mem, set_json_encoder, write_function
 
 # Constants
 BLAST_RESISTANCE_BLOCKS_FILE: str = "src/blast_resistance_blocks.txt"
-GENERATED_SUMMONS_FOLDER: str = "generated_summons"
-FALLING_BLOCK_FOLDER: str = "falling_block"
-EXPLOSION_FOLDER: str = "explosion"
+BLOCK_STATES_URL: str = "https://raw.githubusercontent.com/misode/mcmeta/{version}-summary/blocks/data.min.json"
+
+WITHOUT_DEBRIS: frozenset[str] = frozenset((
+	"air", "cave_air", "void_air", "water", "lava", "bubble_column", "fire", "soul_fire",
+	"nether_portal", "end_portal", "end_gateway", "moving_piston", "piston_head",
+))
+""" Blocks that are destroyed without flying: fluids, fire, portals and halves of pistons. """
+
+MOMENTARY_PROPERTIES: frozenset[str] = frozenset((
+	"waterlogged", "powered", "triggered", "extended", "occupied", "has_book", "has_record",
+	*(f"slot_{slot}_occupied" for slot in range(6)), *(f"has_bottle_{slot}" for slot in range(3)),
+))
+""" Properties that describe what the block held or received where it stood, which its debris leaves behind. """
+
+CONTAINERS: tuple[str, ...] = (
+	"chest", "trapped_chest", "#copper_chests", "barrel", "#shulker_boxes", "hopper", "dispenser", "dropper", "crafter",
+	"furnace", "blast_furnace", "smoker", "brewing_stand", "#campfires", "jukebox", "lectern",
+	"chiseled_bookshelf", "#wooden_shelves", "decorated_pot",
+)
+""" Blocks that hold items, all weak enough for the smallest explosion. """
+
+CONTAINER_KEYS: tuple[str, ...] = ("Items", "LootTable", "RecordItem", "Book", "item", "RecipesUsed")
+""" Where containers save what they drop when they break. """
+
+BLOCKS_PER_GROUP: int = 24
+""" The loot table looks for the group of a block, then for the block in its group: both lists stay short. """
 
 
 # Functions
-def vanilla_registries(ctx: Context) -> tuple[list[str], list[str]]:
-	""" Block ids and item ids of the Minecraft version the pack targets, read from the vanilla files beet caches.
+def generate_block_tags(ctx: Context, ns: str, blocks: list[str]) -> None:
+	""" Generate one tag per power state of the explosion, each holding the blocks it can destroy. """
+	resistances: dict[str, int] = {
+		block: int(resistance)
+		for block, resistance in (line.split("\t") for line in Path(BLAST_RESISTANCE_BLOCKS_FILE).read_text().splitlines())
+	}
+	weaker_blocks: list[str] = [block for block in blocks if block not in resistances]
 
-	Blocks come from their blockstate definitions and items from their item model definitions.
-	The client holds one file of each per registry entry.
+	for tag, lowest, highest in (
+		("no_blast_resistance", 0, 0),
+		("equal_and_below_1200", 0, 1200),
+		("equal_and_below_3600000", 1200, 3600000),
+		("all", 3600000, float("inf")),
+	):
+		weaker_blocks += [block for block, resistance in resistances.items() if lowest < resistance <= highest]
+		values: list[JsonDict] = [{"required": False, "id": block} for block in weaker_blocks]
+		ctx.data[ns].block_tags[tag] = set_json_encoder(BlockTag({"values": values}))
+		weaker_blocks = [f"#{ns}:{tag}"]
+
+	ctx.data[ns].block_tags["containers"] = set_json_encoder(BlockTag({"values": list(CONTAINERS)}))
+
+
+def generate_block_state_table(ctx: Context, ns: str, states: dict[str, tuple[dict[str, list[str]], dict[str, str]]]) -> None:
+	""" Generate the loot table that gives an item whose custom data is the state of the block at the position.
+
+	Args:
+		states: For each block, the values of its properties, then their default values.
 	"""
-	assets = Vanilla(ctx).assets["minecraft"]
-	blocks: list[str] = [f"minecraft:{name}" for name in assets.blockstates]
-	items: list[str] = [f"minecraft:{name}" for name in assets.item_models]
-	return blocks, items
+	def when(**block: object) -> JsonDict:
+		return {"type": "minecraft:location_check", "predicate": {"block": block}}
+
+	def write(**state: object) -> JsonDict:
+		return {"type": "minecraft:set_custom_data", "tag": state}
+
+	# Blocks sharing the same properties share the functions that read them, and a default value needs no reading
+	groups: defaultdict[tuple[tuple[str, str], ...], list[str]] = defaultdict(list)
+	for block, (properties, defaults) in states.items():
+		if block not in WITHOUT_DEBRIS:
+			groups[tuple(
+				(name, value)
+				for name, values in properties.items()
+				# A half of a double chest lands as a single chest
+				if name not in MOMENTARY_PROPERTIES and "single" not in values
+				for value in values if value != defaults[name]
+			)].append(f"minecraft:{block}")
+
+	ctx.data[ns].loot_tables["block_state"] = set_json_encoder(LootTable({
+		"type": "minecraft:command",
+		"pools": [{"rolls": 1, "entries": [{"type": "minecraft:alternatives", "children": [
+			{
+				"type": "minecraft:alternatives",
+				"condition": when(blocks=list(blocks)),
+				"modifier": [
+					{**write(properties={name: value}), "condition": when(state={name: value})}
+					for name, value in properties
+				],
+				"children": [
+					{"type": "minecraft:item", "name": "minecraft:stick", "condition": when(blocks=block), "modifier": write(id=block)}
+					for block in blocks
+				],
+			}
+			for properties, group in sorted(groups.items(), key=lambda group: -len(group[1]))
+			for blocks in batched(group, BLOCKS_PER_GROUP, strict=False)
+		]}]}],
+	}))
 
 
-def get_list_from_items_and_blocks(ctx: Context) -> list[str]:
-	""" Return a list of items that are also blocks. """
-	blocks_list, items_list = vanilla_registries(ctx)
-	return [item for item in items_list if item in blocks_list]
-
-
-def generate_explodable_blocks_tags(ctx: Context, ns: str) -> None:
-	"""Generate the list of blocks that can be destroyed by the explosion by steps."""
-
-	# Get vanilla blocks of the targeted Minecraft version
-	blocks, _ = vanilla_registries(ctx)
-
-	# Read the blast resistance file
-	blast_resistance_dict: dict[str, int] = {}
-	blast_file_path = os.path.join(os.getcwd(), BLAST_RESISTANCE_BLOCKS_FILE)
-	with open(blast_file_path) as file:
-		for line in file.read().splitlines():
-			line = line.split("\t")
-			blast_resistance_dict[line[0]] = int(line[1])
-
-	# Create a list of every blocks that have no blast resistance
-	blocks_no_blast_resistance: list[str] = [block for block in blocks if block not in blast_resistance_dict]
-
-	## Generate 4 tags: no_blast_resistance, equal_and_below_1200, equal_and_below_3600000, all
-
-	# Tag 1: no_blast_resistance.json
-	values: list[JsonDict] = [{"required": False, "id": block} for block in blocks_no_blast_resistance]
-	ctx.data[ns].block_tags["no_blast_resistance"] = set_json_encoder(BlockTag({"values": values}))
-
-	# Tag 2: equal_and_below_1200.json
-	current_block_list: list[str] = [block for block, resistance in blast_resistance_dict.items() if resistance <= 1200]
-	values = [{"required": False, "id": f"#{ns}:no_blast_resistance"}]
-	values.extend([{"required": False, "id": block} for block in current_block_list])
-	ctx.data[ns].block_tags["equal_and_below_1200"] = set_json_encoder(BlockTag({"values": values}))
-
-	# Tag 3: equal_and_below_3600000.json
-	current_block_list = [block for block, resistance in blast_resistance_dict.items() if 1200 < resistance <= 3600000]
-	values = [{"required": False, "id": f"#{ns}:equal_and_below_1200"}]
-	values.extend([{"required": False, "id": block} for block in current_block_list])
-	ctx.data[ns].block_tags["equal_and_below_3600000"] = set_json_encoder(BlockTag({"values": values}))
-
-	# Tag 4: all.json
-	current_block_list = [block for block, resistance in blast_resistance_dict.items() if resistance > 3600000]
-	values = [{"required": False, "id": f"#{ns}:equal_and_below_3600000"}]
-	values.extend([{"required": False, "id": block} for block in current_block_list])
-	ctx.data[ns].block_tags["all"] = set_json_encoder(BlockTag({"values": values}))
-
-
-def generate_summons_files(ctx: Context, ns: str) -> None:
-	"""Generate the .mcfunction files that will handle which falling block will be summoned."""
-
-	# Get the list of items that are also blocks, with some special blocks just in case
-	items: list[str] = [*get_list_from_items_and_blocks(ctx), "minecraft:fire", "minecraft:lava", "minecraft:water"]
-
-	# Create dictionaries to group items by name length
-	item_name_length_dict: dict[int, list[str]] = {}
-	for item in items:
-		item_name_length = len(item)
-
-		if item_name_length not in item_name_length_dict:
-			item_name_length_dict[item_name_length] = []
-
-		item_name_length_dict[item_name_length].append(item)
-
-	# For each length, create a function file
-	for item_name_length, items_list in item_name_length_dict.items():
-		content = ""
-		for item in items_list:
-			nbt = f'{{Tags:["realistic_explosion.new"],DropItem:0b,BlockState:"{item}"}}'
-			content += f'execute if data storage {ns}:main {{id:"{item}"}} run summon falling_block ~ ~ ~ {nbt}\n'
-
-		write_function(f"{ns}:{GENERATED_SUMMONS_FOLDER}/{item_name_length}", content)
-
-	# Sort the list of item name lengths
-	length_list = sorted(item_name_length_dict.keys())
-
-	# Create the on_item function
-	on_item_content = f"""
-#> on_item
+def generate_debris_functions(ns: str) -> None:
+	""" Generate the functions that throw a copy of a block. """
+	write_function(f"{ns}:debris/throw", f"""
+#> {ns}:debris/throw
 #
-# @input score		#falling_fire {ns}.data : indicates if the explosion should spawn falling block "fire"
-# @output storage	{ns}:main Rotation : the rotation looking at the origin of the explosion
+# @executed			as the item display & at the block to throw
 #
-# @description		Calculate the length of the item name and execute the corresponding function
+# @input score		#falling_fire {ns}.data : indicates if the debris should be fire
+# @input score		#x, #z {ns}.data : horizontal position of the block from the explosion, in thousandths of a block
 #
-# @warning			This file is auto-generated, do not edit it manually!
+# @description		Throw a copy of the block away from the explosion
 #
 
-# Copy the item id to the storage
-data modify storage {ns}:main id set from entity @s Item.id
+# Read the block
+data modify storage {ns}:main debris set value {{block_entity:{{}}}}
+execute if score #falling_fire {ns}.data matches 1 run data modify storage {ns}:main debris.state set value {{id:"minecraft:fire"}}
+execute unless data storage {ns}:main debris.state run function {ns}:debris/read_block
+execute unless data storage {ns}:main debris.state run return fail
 
-# If the falling block should be fire, set the id to "minecraft:fire"
-execute if score #falling_fire {ns}.data matches 1 run data modify storage {ns}:main id set value "minecraft:fire"
+# Aim away from a point 10 blocks under the explosion, with some randomness
+execute store result score #motion {ns}.data run random value -500..500
+scoreboard players operation #motion {ns}.data += #x {ns}.data
+execute store result storage {ns}:main debris.x double 0.0001 run scoreboard players get #motion {ns}.data
+execute store result score #motion {ns}.data run random value -500..500
+scoreboard players operation #motion {ns}.data += #z {ns}.data
+execute store result storage {ns}:main debris.z double 0.0001 run scoreboard players get #motion {ns}.data
 
-# Get the length of the item name
-execute store result score #length {ns}.data run data get storage {ns}:main id
+function {ns}:debris/summon with storage {ns}:main debris
 
-# Execute the function that will summon the falling block
-"""
+""")
 
-	for size in length_list:
-		on_item_content += f"execute if score #length {ns}.data matches {size} run function {ns}:{GENERATED_SUMMONS_FOLDER}/{size}\n"
-
-	on_item_content += f"""
-# Get rotation looking at the origin of the explosion and kill the item entity
-execute at @s run tp @s ~ ~10 ~ facing entity @n[type=marker,tag=realistic_explosion.origin] feet
-execute at @s run tp @s ~ ~-10 ~
-
-# Copy the rotation to the falling block and kill the item entity
-data modify entity @n[type=falling_block,tag=realistic_explosion.new,sort=nearest,distance=..1] Rotation set from entity @s Rotation
-kill @s
-
-# Schedule the function that applies the explosion motion
-schedule function {ns}:{FALLING_BLOCK_FOLDER}/apply_motion_to_all 2t
-
-"""
-
-	write_function(f"{ns}:{GENERATED_SUMMONS_FOLDER}/on_item", on_item_content)
-
-
-def generate_falling_block_folder(ctx: Context, ns: str) -> None:
-	"""Generate the .mcfunction files that will handle the falling block."""
-
-	# apply_motion_to_all.mcfunction
-	apply_motion_content = f"""
-#> apply_motion_to_all
+	write_function(f"{ns}:debris/read_block", f"""
+#> {ns}:debris/read_block
 #
-# @description		Apply the explosion motion to all falling blocks
+# @executed			as the item display & at the block to read
 #
-# @warning			This file is auto-generated, do not edit it manually!
+# @output storage	{ns}:main debris.state : the block and its properties, absent for a block that does not fly
+# @output storage	{ns}:main debris.block_entity : the data of the block, without the items it holds
 #
 
-# Execute the function as all falling blocks to apply the explosion motion
-execute as @e[type=falling_block,tag=realistic_explosion.new] at @s run function {ns}:{FALLING_BLOCK_FOLDER}/main
+# The count empties the slot when the loot table gives nothing
+loot replace entity @s contents 1 loot {ns}:block_state
+data modify storage {ns}:main debris.state set from entity @s item.components."minecraft:custom_data"
+execute if data block ~ ~ ~ id run function {ns}:debris/read_block_entity
 
-"""
-	write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/apply_motion_to_all", apply_motion_content)
+""")
 
-	# main.mcfunction
-	main_content = f"""
-#> main
+	write_function(f"{ns}:debris/read_block_entity", f"""
+#> {ns}:debris/read_block_entity
 #
-# @out storage	{ns}:main Rotation : the rotation looking at the origin of the explosion
-# @output storage	{ns}:main Motion : the motion of the entity
+# @executed			at the block to read
 #
-# @description		Push away the falling block from the explosion origin
-#
-# @warning			This file is auto-generated, do not edit it manually!
+# @output storage	{ns}:main debris.block_entity : the data of the block, without the items it holds
 #
 
-# Get the rotation looking at the origin of the explosion
-data modify storage {ns}:main Rotation set from entity @s Rotation
+# The items fall on the ground when the block breaks, so the debris keeps none
+data modify storage {ns}:main debris.block_entity set from block ~ ~ ~
+{"\n".join(f"data remove storage {ns}:main debris.block_entity.{key}" for key in CONTAINER_KEYS)}
 
-## Launch the entity
-# Get the motion of the entity by summoning a temporary marker
-execute positioned 0.0 0.0 0.0 summon marker run function {ns}:{FALLING_BLOCK_FOLDER}/get_motion_from_rotation
+""")
 
-# Apply the motion to the entity
-execute store result entity @s Motion[0] double 0.01 run data get storage {ns}:main Motion[0]
-execute store result entity @s Motion[1] double 0.01 run data get storage {ns}:main Motion[1]
-execute store result entity @s Motion[2] double 0.01 run data get storage {ns}:main Motion[2]
+	write_function(f"{ns}:debris/summon", """
+# A debris starting inside the blocks around it is not stopped by them
+$summon falling_block ~$(x) ~.4 ~$(z) {DropItem:0b,BlockState:$(state),TileEntityData:$(block_entity),Motion:[$(x),0.98,$(z)]}
 
-# Make clients update the entity nbt
-data modify entity @s Glowing set value 1b
-data modify entity @s Glowing set value 0b
-
-# Remove the new tag from the entity
-tag @s remove realistic_explosion.new
-
-"""
-	write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/main", main_content)
-
-	# get_motion_from_rotation.mcfunction
-	get_motion_content = f"""
-#> get_motion_from_rotation
-#
-# @input storage	{ns}:main Rotation : the rotation looking at the origin of the explosion
-# @output storage	{ns}:main Motion : the motion of the entity
-#
-# @description		Fills the storage with the motion of the entity
-#
-# @warning			This file is auto-generated, do not edit it manually!
-#
-
-# Get the rotation of the entity
-data modify entity @s Rotation set from storage {ns}:main Rotation
-
-# Go backward (not forward because the rotation aim at the origin of the explosion)
-execute at @s run tp @s ^ ^ ^-100
-
-# Get the position of the entity into the storage
-data modify storage {ns}:main Motion set from entity @s Pos
-
-# Kill the entity
-kill @s
-
-"""
-	write_function(f"{ns}:{FALLING_BLOCK_FOLDER}/get_motion_from_rotation", get_motion_content)
+""")
 
 
-def generate_explosion_manager(ctx: Context, ns: str) -> None:
-	"""Generate the .mcfunction files that will handle the explosion."""
-
-	# explode.mcfunction (entry point)
-	explode_content = f"""
+def generate_explosion_functions(ns: str) -> None:
+	""" Generate the entry point of the library, and the functions that destroy the blocks. """
+	write_function(f"{ns}:explode", f"""
 #> {ns}:explode
 #
 # @within			Nothing, this function is manually called by the Library's User
@@ -242,116 +186,117 @@ def generate_explosion_manager(ctx: Context, ns: str) -> None:
 # @input score		#explosion_power {ns}.data : the power of the explosion
 # @input score		#falling_fire {ns}.data : indicates if the explosion should spawn falling block "fire" (default: 0)
 #
-# @description		Summons a temporary marker and execute the function that will handle the explosion
-#
-# @warning			This file is auto-generated, do not edit it manually!
+# @description		Destroy the blocks around the position, and throw the outer ones
 #
 
 # Create the scoreboard objective if it doesn't exist
 scoreboard objectives add {ns}.data dummy
 
-# Execute the function as the temporary marker
-execute summon marker run function {ns}:{EXPLOSION_FOLDER}/main
+# The item display holds what the loot table reads, and debris start from the center of their block
+execute align xyz positioned ~.5 ~ ~.5 summon item_display run function {ns}:explosion/main
 
-"""
-	write_function(f"{ns}:explode", explode_content)
+""")
 
-	# explosion/main.mcfunction
-	main_content = f"""
-#> {ns}:{EXPLOSION_FOLDER}/main
+	power_tags: tuple[str, ...] = ("no_blast_resistance", "equal_and_below_1200", "equal_and_below_3600000", "all")
+	destroy_nearest_blocks: str = "\n".join(
+		f"execute if score #power_state {ns}.data matches {state} run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 air replace #{ns}:{tag}"
+		for state, tag in enumerate(power_tags)
+	)
+
+	# A single coordinate at 2 means a block touching a face of the filled zone
+	throw_outer_blocks: str = ""
+	for x, z in product(range(-2, 3), repeat=2):
+		heights: list[int] = [y for y in range(-2, 3) if (abs(x), abs(y), abs(z)).count(2) == 1]
+		if heights:
+			throw_outer_blocks += f"scoreboard players set #x {ns}.data {x * 1000}\nscoreboard players set #z {ns}.data {z * 1000}\n"
+			throw_outer_blocks += "".join(
+				f"execute positioned ~{x} ~{y} ~{z} unless block ~ ~ ~ air run function {ns}:explosion/on_block\n"
+				for y in heights
+			)
+
+	write_function(f"{ns}:explosion/main", f"""
+#> {ns}:explosion/main
 #
 # @within			{ns}:explode
-# @executed			as the temporary marker & at the explosion origin
+# @executed			as the temporary item display & at the center of the block of the explosion
 #
 # @input score		#explosion_power {ns}.data : the power of the explosion
 # @input score		#falling_fire {ns}.data : indicates if the explosion should spawn falling block "fire" (default: 0)
 #
 # @output score		#power_state {ns}.data : the power state of the explosion (0, 1, 2 or 3)
 #
-# @description		Execute the function that will handle the explosion
-#
-# @warning			This file is auto-generated, do not edit it manually!
-#
 
-# Add the tag to the marker for items to be able to detect position
-tag @s add realistic_explosion.origin
-
-# Add a tag to all current items to prevent them from being selected by the function
-tag @e[type=item] add realistic_explosion.old
-
-# Destroy the nearest 27 blocks without dropping anything
 scoreboard players set #power_state {ns}.data 0
 execute if score #explosion_power {ns}.data matches 1200.. run scoreboard players set #power_state {ns}.data 1
 execute if score #explosion_power {ns}.data matches 3600000.. run scoreboard players set #power_state {ns}.data 2
 execute if score #explosion_power {ns}.data matches 10000000.. run scoreboard players set #power_state {ns}.data 3
-execute if score #power_state {ns}.data matches 0 run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 air replace #{ns}:no_blast_resistance
-execute if score #power_state {ns}.data matches 1 run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 air replace #{ns}:equal_and_below_1200
-execute if score #power_state {ns}.data matches 2 run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 air replace #{ns}:equal_and_below_3600000
-execute if score #power_state {ns}.data matches 3 run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 air replace #{ns}:all
 
-# For each 9 + 9 + 9 + 9 + 9 + 9 blocks stick-around the explosion origin, execute the function that will handle the block
-"""
+# Changing a state of the nearest TNT succeeds only if there is some, so the search costs one command without any
+execute store success score #near_tnt {ns}.data run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 tnt[unstable=true] replace tnt[unstable=false] strict
+execute if score #near_tnt {ns}.data matches 1 run function {ns}:explosion/light_nearest_tnt
 
-	# Generate the positioned commands for surrounding blocks
-	on_block: str = f"unless block ~ ~ ~ air run function {ns}:{EXPLOSION_FOLDER}/on_block"
-	for x, y, z in product(range(-2, 3), repeat=3):
-		# A single coordinate at 2 means a block touching a face of the filled zone
-		if (abs(x), abs(y), abs(z)).count(2) == 1:
-			main_content += f"execute positioned ~{x} ~{y} ~{z} {on_block}\n"
+# Destroy the nearest 27 blocks without dropping anything but the containers and what they hold
+fill ~-1 ~-1 ~-1 ~1 ~1 ~1 air replace #{ns}:containers destroy
+{destroy_nearest_blocks}
 
-	main_content += f"""
-# For each item that is not tagged as "realistic_explosion.old", execute the function that will handle the item
-execute as @e[type=item,tag=!realistic_explosion.old] at @s run function {ns}:{GENERATED_SUMMONS_FOLDER}/on_item
+# The outer blocks fly instead of dropping their item. The schedule puts the rule back if the chain of commands is cut
+execute store result score #block_drops {ns}.data run gamerule block_drops
+execute if score #block_drops {ns}.data matches 1 run schedule function {ns}:explosion/restore_block_drops 1t
+execute if score #block_drops {ns}.data matches 1 run gamerule block_drops false
+{throw_outer_blocks}
+execute if score #block_drops {ns}.data matches 1 run gamerule block_drops true
+execute if score #block_drops {ns}.data matches 1 run schedule clear {ns}:explosion/restore_block_drops
 
-# Remove the tag from all items
-tag @e[type=item,tag=realistic_explosion.old] remove realistic_explosion.old
-
-# Kill the marker
 kill @s
 
-"""
-	write_function(f"{ns}:{EXPLOSION_FOLDER}/main", main_content)
+""")
+	write_function(f"{ns}:explosion/restore_block_drops", "gamerule block_drops true\n")
 
-	# explosion/on_block.mcfunction
-	on_block_content = f"""
-#> on_block
+	write_function(f"{ns}:explosion/light_nearest_tnt", "".join(
+		f"execute positioned ~{x} ~{y} ~{z} if block ~ ~ ~ tnt run function {ns}:explosion/light_tnt\n"
+		for x, y, z in product(range(-1, 2), repeat=3)
+	))
+	write_function(f"{ns}:explosion/light_tnt", """
+summon tnt ~ ~ ~ {fuse:10s}
+setblock ~ ~ ~ air
+""")
+
+	skip_stronger_blocks: str = "\n".join(
+		f"execute if score #power_state {ns}.data matches {state} unless block ~ ~ ~ #{ns}:{tag} run return fail"
+		for state, tag in enumerate(power_tags)
+	)
+	write_function(f"{ns}:explosion/on_block", f"""
+#> {ns}:explosion/on_block
+#
+# @executed			as the item display & at the center of the block
 #
 # @input score		#power_state {ns}.data : the power state of the explosion (0, 1, 2 or 3)
 #
-# @description		Destroys the block if it can be destroyed by the explosion
+# @description		Destroy the block if it can be destroyed by the explosion, and throw its debris
 #
 
 # A TNT block is lit instead of destroyed
-execute if block ~ ~ ~ tnt run summon tnt ~ ~ ~ {{fuse:10s}}
-execute if block ~ ~ ~ tnt run setblock ~ ~ ~ air
+execute if block ~ ~ ~ tnt run return run function {ns}:explosion/light_tnt
 
-# Depending on the power of the explosion, execute the correct setblock command
-execute if score #power_state {ns}.data matches 0 if block ~ ~ ~ #{ns}:no_blast_resistance run setblock ~ ~ ~ air destroy
-execute if score #power_state {ns}.data matches 1 if block ~ ~ ~ #{ns}:equal_and_below_1200 run setblock ~ ~ ~ air destroy
-execute if score #power_state {ns}.data matches 2 if block ~ ~ ~ #{ns}:equal_and_below_3600000 run setblock ~ ~ ~ air destroy
-execute if score #power_state {ns}.data matches 3 if block ~ ~ ~ #{ns}:all run setblock ~ ~ ~ air destroy
+{skip_stronger_blocks}
 
-"""
-	write_function(f"{ns}:{EXPLOSION_FOLDER}/on_block", on_block_content)
+# A shulker box keeps its items inside, so it falls as an item
+execute if block ~ ~ ~ #shulker_boxes run loot spawn ~ ~ ~ mine ~ ~ ~
+execute unless block ~ ~ ~ #shulker_boxes run function {ns}:debris/throw
+setblock ~ ~ ~ air destroy
+
+""")
 
 
 # Main entry point (ran just before finalizing the build process)
 @stp.measure_time(printer=stp.info, message="Generated Realistic Explosion Library files")
 def beet_default(ctx: Context):
 	ns: str = Mem.ctx.project_id
+	url: str = BLOCK_STATES_URL.format(version=Mem.ctx.minecraft_version)
+	states: dict[str, tuple[dict[str, list[str]], dict[str, str]]] = json.loads(ctx.cache[ns].download(url).read_text())
 
-	# Generate all the explosion library files
-	stp.info("Generating Realistic Explosion Library files...")
-
-	generate_explodable_blocks_tags(ctx, ns)
-	stp.info("  - Generated explodable blocks tags")
-
-	generate_summons_files(ctx, ns)
-	stp.info("  - Generated summon files")
-
-	generate_falling_block_folder(ctx, ns)
-	stp.info("  - Generated falling block functions")
-
-	generate_explosion_manager(ctx, ns)
-	stp.info("  - Generated explosion manager")
+	generate_block_tags(ctx, ns, [f"minecraft:{block}" for block in states])
+	generate_block_state_table(ctx, ns, states)
+	generate_debris_functions(ns)
+	generate_explosion_functions(ns)
 

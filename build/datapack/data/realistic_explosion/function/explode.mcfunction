@@ -8,14 +8,12 @@
 # @input score		#explosion_power realistic_explosion.data : the power of the explosion
 # @input score		#falling_fire realistic_explosion.data : indicates if the explosion should spawn falling block "fire" (default: 0)
 # 
-# @description		Summons a temporary marker and execute the function that will handle the explosion
-# 
-# @warning			This file is auto-generated, do not edit it manually!
+# @description		Destroy the blocks around the position, and throw the outer ones
 #
 
 # Create the scoreboard objective if it doesn't exist
 scoreboard objectives add realistic_explosion.data dummy
 
-# Execute the function as the temporary marker
-execute summon marker run function realistic_explosion:explosion/main
+# The item display holds what the loot table reads, and debris start from the center of their block
+execute align xyz positioned ~.5 ~ ~.5 summon item_display run function realistic_explosion:explosion/main
 
